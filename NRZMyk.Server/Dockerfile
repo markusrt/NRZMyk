@@ -21,7 +21,10 @@ WORKDIR "/src/NRZMyk.Server"
 RUN dotnet build "NRZMyk.Server.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "NRZMyk.Server.csproj" -c Release -o /app/publish
+# Since .NET 10 the Blazor client no longer takes its environment from the server, it is fixed at publish
+# time (Production unless set). The browser tests pass BrowserTests to load the client's appsettings.BrowserTests.json.
+ARG CLIENT_ENVIRONMENT
+RUN dotnet publish "NRZMyk.Server.csproj" -c Release -o /app/publish ${CLIENT_ENVIRONMENT:+-p:WasmApplicationEnvironmentName=$CLIENT_ENVIRONMENT}
 WORKDIR "/app/publish/wwwroot"
 RUN version="$(date '+%Y-%m-%d-%H-%M-%S')" && sed -i "s/\${version}/${version}/" index.html
 
