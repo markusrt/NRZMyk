@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
 using NRZMyk.Server;
 using NRZMyk.Services.Data;
@@ -35,6 +37,8 @@ namespace PublicApiIntegrationTests
                         d => d.ServiceType ==
                              typeof(DbContextOptions<ApplicationDbContext>));
                     services.Remove(descriptor);
+                    // Since EF Core 9, AddDbContext also registers the SQL Server configuration separately
+                    services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
 
                     services.AddDbContext<ApplicationDbContext>(options =>
                     {
