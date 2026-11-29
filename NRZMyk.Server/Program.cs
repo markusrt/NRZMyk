@@ -18,7 +18,6 @@ using SendGrid.Extensions.DependencyInjection;
 var builder = WebApplication.CreateBuilder(args);
 
 
-builder.Services.Configure<AzureAdB2CSettings>(builder.Configuration);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApi(builder.Configuration, "AzureAdB2C");
 builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -57,8 +56,6 @@ builder.Services.AddAutoMapper(cfg =>
 
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<IGraphServiceClient, GraphServiceClientWrapper>();
-builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped(typeof(IAsyncRepository<>), typeof(EfRepository<>));
 builder.Services.AddScoped<ISentinelEntryRepository, SentinelEntryRepository>();
 builder.Services.AddScoped<IProtectKeyToOrganizationResolver, ProtectKeyToOrganizationResolver>();
