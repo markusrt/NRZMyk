@@ -31,5 +31,18 @@ namespace NRZMyk.Services.Data.Entities
         /// <c>null</c> until the role of an existing Azure AD B2C account was taken over on its next sign-in.
         /// </summary>
         public Role? Role { get; set; }
+
+        /// <summary>
+        /// The stored roles plus User when the account is assigned to an organization, or Guest when neither applies.
+        /// </summary>
+        public Role EffectiveRole()
+        {
+            var role = (Role ?? Models.Role.None) & ~Models.Role.Guest;
+            if (OrganizationId.HasValue)
+            {
+                role |= Models.Role.User;
+            }
+            return role == Models.Role.None ? Models.Role.Guest : role;
+        }
     }
 }

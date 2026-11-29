@@ -12,7 +12,6 @@ using NRZMyk.Services.Configuration;
 using NRZMyk.Services.Data;
 using NRZMyk.Services.Interfaces;
 using NRZMyk.Services.Services;
-using NRZMyk.Services.Utils;
 using SendGrid;
 using SendGrid.Extensions.DependencyInjection;
 
@@ -31,8 +30,7 @@ builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSch
         {
             if (ctx.Principal.Identity is ClaimsIdentity identity)
             {
-                identity.AddRolesFromExtensionClaim();
-                await identity.AddOrganizationClaim(ctx).ConfigureAwait(false);
+                await identity.AddClaimsFromAccount(ctx).ConfigureAwait(false);
             }
         }
     };
