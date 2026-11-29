@@ -25,6 +25,9 @@ services:
     build:
       context: ..
       dockerfile: NRZMyk.Server/Dockerfile
+      args:
+        # Environment of the Blazor client, fixed at publish time since .NET 10
+        CLIENT_ENVIRONMENT: "BrowserTests"
     depends_on:
       sql:
         condition: service_healthy

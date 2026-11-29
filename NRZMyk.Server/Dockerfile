@@ -1,13 +1,13 @@
 #See https://aka.ms/containerfastmode to understand how Visual Studio uses this Dockerfile to build your images for faster debugging.
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-noble-chiseled-extra AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
 #RUN apt-get -yqq update && apt-get -yqq install libgdiplus
 
 WORKDIR /app
 EXPOSE 80
 EXPOSE 443
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0-noble AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 # Copy only the project sources required to build NRZMyk.Server to avoid
 # inadvertently shipping unrelated files (tests, infra, scripts, secrets, ...)
@@ -21,7 +21,11 @@ WORKDIR "/src/NRZMyk.Server"
 RUN dotnet build "NRZMyk.Server.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "NRZMyk.Server.csproj" -c Release -o /app/publish
+# Since .NET 10 the Blazor client no longer takes its environment from the server, it is fixed at publish
+# time. The browser tests pass BrowserTests to load the client's appsettings.BrowserTests.json.
+ARG CLIENT_ENVIRONMENT=Production
+RUN dotnet publish "NRZMyk.Server.csproj" -c Release -o /app/publish \
+    "-p:WasmApplicationEnvironmentName=${CLIENT_ENVIRONMENT}"
 WORKDIR "/app/publish/wwwroot"
 RUN version="$(date '+%Y-%m-%d-%H-%M-%S')" && sed -i "s/\${version}/${version}/" index.html
 

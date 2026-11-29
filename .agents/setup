@@ -9,8 +9,8 @@ cd "$repo_root"
 step() { echo "==> $* ($(date +%T))"; }
 
 dotnet_root="$HOME/.dotnet"
-# global.json pins 8.0.101 with rollForward latestFeature, so any 8.0 SDK works.
-sdk_channel="8.0"
+# global.json pins 10.0.100 with rollForward latestFeature, so any 10.0 SDK works.
+sdk_channel="10.0"
 
 step "Installing .NET SDK $sdk_channel"
 if ! "$dotnet_root/dotnet" --list-sdks 2>/dev/null | grep -q "^${sdk_channel}\."; then
