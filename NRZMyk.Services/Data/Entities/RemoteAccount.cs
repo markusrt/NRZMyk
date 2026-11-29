@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text;
 using NRZMyk.Services.Interfaces;
 using NRZMyk.Services.Models;
@@ -27,7 +26,10 @@ namespace NRZMyk.Services.Data.Entities
 
         public Organization Organization { get; set; }
 
-        [NotMapped]
-        public Role Role { get; set; }
+        /// <summary>
+        /// Roles granted beyond the organization assignment, such as SuperUser and Admin.
+        /// <c>null</c> until the role of an existing Azure AD B2C account was taken over on its next sign-in.
+        /// </summary>
+        public Role? Role { get; set; }
     }
 }
