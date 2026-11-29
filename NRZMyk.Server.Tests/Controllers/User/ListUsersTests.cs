@@ -8,7 +8,6 @@ using NRZMyk.Server.Controllers.Account;
 using NRZMyk.Server.Controllers.SentinelEntries;
 using NRZMyk.Services.Data.Entities;
 using NRZMyk.Services.Interfaces;
-using NRZMyk.Services.Services;
 using NRZMyk.Services.Specifications;
 using NSubstitute;
 using NUnit.Framework;
@@ -21,9 +20,9 @@ namespace NRZMyk.Server.Tests.Controllers.SentinelEntries
         private Filler<RemoteAccount> _filler = new Filler<RemoteAccount>();
 
         [Test]
-        public async Task WhenProtectKeyIsNegative_QueriesAllEntries()
+        public async Task ReturnsAllAccounts()
         {
-            var sut = CreateSut(out var repository, out var userService);
+            var sut = CreateSut(out var repository);
             var expectedResult = _filler.Create(2);
            
             repository.ListAllAsync()
@@ -33,16 +32,14 @@ namespace NRZMyk.Server.Tests.Controllers.SentinelEntries
 
             action.Result.Should().BeOfType<OkObjectResult>();
             action.Result.As<OkObjectResult>().Value.Should().Be(expectedResult);
-            await userService.Received(1).GetRolesViaGraphApi(expectedResult).ConfigureAwait(true);
         }
 
 
-        private static ListUsers CreateSut(out IAsyncRepository<RemoteAccount> repository, out IUserService userService)
+        private static ListUsers CreateSut(out IAsyncRepository<RemoteAccount> repository)
         {
             repository = Substitute.For<IAsyncRepository<RemoteAccount>>();
-            userService = Substitute.For<IUserService>();
-            
-            return new ListUsers(repository, userService)
+
+            return new ListUsers(repository)
             {
                 ControllerContext = new MockControllerContext()
             };

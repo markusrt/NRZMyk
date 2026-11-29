@@ -43,8 +43,10 @@ namespace NRZMyk.Server.Controllers.Account
             var connectingAccount = MapToAccount(User);
             var storedAccount = await _accountRepository.FirstOrDefaultAsync(
                 new RemoteAccountByObjectIdSpecification(connectingAccount.ObjectId));
+            // The role is never taken from the request: only once from Azure AD B2C, afterwards the database decides
             if (storedAccount == null)
             {
+                connectingAccount.Role = User.Claims.B2cRole();
                 storedAccount = await _accountRepository.AddAsync(connectingAccount).ConfigureAwait(false);
                 await _emailNotificationService
                     .NotifyNewUserRegistered(storedAccount.DisplayName, storedAccount.Email, storedAccount.City);
@@ -52,6 +54,7 @@ namespace NRZMyk.Server.Controllers.Account
             else
             {
                 MapToAccount(User, storedAccount);
+                storedAccount.Role ??= User.Claims.B2cRole();
                 await _accountRepository.UpdateAsync(storedAccount).ConfigureAwait(false);
             }
 
