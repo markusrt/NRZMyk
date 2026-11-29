@@ -22,6 +22,12 @@ jobs:
         shell: bash
         run: |
           docker pull sivregistrymr.azurecr.io/nrzmyk:latest
+          # A branch deployed to staging ("Deploy branch to staging") must not become a release
+          deployed_branch="$(docker inspect --format '{{ index .Config.Labels "nrzmyk.branch" }}' sivregistrymr.azurecr.io/nrzmyk:latest)"
+          if [ -n "$deployed_branch" ]; then
+            echo "::error::latest holds branch '$deployed_branch'. Restore the master image first (workflow 'Deploy branch to staging', action restore)."
+            exit 1
+          fi
           docker tag sivregistrymr.azurecr.io/nrzmyk:latest sivregistrymr.azurecr.io/nrzmyk:stable
           docker tag sivregistrymr.azurecr.io/nrzmyk:latest "sivregistrymr.azurecr.io/nrzmyk:$RELEASE_TAG"
           docker push sivregistrymr.azurecr.io/nrzmyk:stable

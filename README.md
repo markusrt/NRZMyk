@@ -131,6 +131,16 @@ can be done via environment variables:
 - `AzureAdB2C__ClientId=acc6f10a-484d-4e56-a0fa-1536d7b2df0b`
 - _etc..._
 
+### Test a branch on staging before merging
+
+Staging deploys the image `nrzmyk:latest`, which every push to `master` rebuilds. To try a pull request there first,
+run the workflow **Deploy branch to staging** (Actions → Run workflow) with the action `deploy` and the branch name. It
+builds the branch as `latest` and keeps the master image that was there under the tag `parked`. Only a master image is
+parked, so deploying several branches in a row leaves a single parked image.
+
+To go back, run the workflow with the action `restore`, or merge: the next push to `master` replaces `latest`.
+While a branch is on `latest`, publishing a release fails on purpose, so the branch cannot become `stable`.
+
 ## Development tasks
 
 ### Entity framework migrations

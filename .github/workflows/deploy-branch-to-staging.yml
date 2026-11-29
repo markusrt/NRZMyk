@@ -1,0 +1,99 @@
+---
+# Publishes a branch as the "latest" image, which staging deploys automatically, to test a
+# pull request on staging before merging it. The master image that was on "latest" is kept under
+# the single tag "parked"; "restore" puts it back. A later push to master replaces "latest" anyway.
+name: Deploy branch to staging
+
+on: # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy: publish the branch as latest; restore: put the parked master image back"
+        type: choice
+        options:
+          - deploy
+          - restore
+        default: deploy
+      branch:
+        description: "Branch to deploy (ignored for restore)"
+        type: string
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: staging-latest-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: sivregistrymr.azurecr.io/nrzmyk
+
+jobs:
+  deploy:
+    name: Deploy branch
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    environment: ci
+    permissions:
+      contents: read
+    steps:
+      - name: Check input
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          if [ -z "$BRANCH" ]; then
+            echo "::error::Enter the branch to deploy"
+            exit 1
+          fi
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: false
+      - name: Login to Azure Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: sivregistrymr.azurecr.io
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      # Only a master image is parked. If latest already holds a branch, the parked master image
+      # stays, so there is never more than one parked image.
+      - name: Park the current master image
+        run: |
+          docker pull "$IMAGE:latest"
+          deployed_branch="$(docker inspect --format '{{ index .Config.Labels "nrzmyk.branch" }}' "$IMAGE:latest")"
+          if [ -z "$deployed_branch" ]; then
+            docker buildx imagetools create --tag "$IMAGE:parked" "$IMAGE:latest"
+            echo "Parked the master image as $IMAGE:parked"
+          else
+            echo "latest holds branch '$deployed_branch'; keeping the parked master image"
+          fi
+      - name: Build and push branch as latest
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: NRZMyk.Server/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:latest
+          # Marks the image as a branch build: the next deploy does not park it, and a release refuses it
+          labels: nrzmyk.branch=${{ inputs.branch }}
+
+  restore:
+    name: Restore parked master image
+    if: inputs.action == 'restore'
+    runs-on: ubuntu-latest
+    environment: ci
+    permissions: {}
+    steps:
+      - name: Login to Azure Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: sivregistrymr.azurecr.io
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Put the parked image back on latest
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:parked"
