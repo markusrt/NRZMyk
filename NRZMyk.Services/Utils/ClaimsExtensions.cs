@@ -46,6 +46,19 @@ namespace NRZMyk.Services.Utils
             return string.IsNullOrEmpty(objectId) ? Guid.Empty : Guid.Parse(objectId);
         }
 
+        /// <summary>
+        /// Role from the Azure AD B2C custom attribute "Role" (application claim <c>extension_Role</c>).
+        /// Only used to take over the roles of existing accounts into the database; goes away with the
+        /// switch to Microsoft Entra External ID (#244).
+        /// </summary>
+        public static Role B2cRole(this IEnumerable<Claim> claims)
+        {
+            var value = claims.FirstOrDefault(c => c.Type == "extension_Role")?.Value;
+            return Enum.TryParse<Role>(value, out var role)
+                ? role & (Role.User | Role.SuperUser | Role.Admin)
+                : Role.None;
+        }
+
         public static string FirstEmail(this IEnumerable<Claim> claims)
         {
             var emails = claims.FirstOrDefault(c => c.Type == "emails")?.Value ?? "[]";
