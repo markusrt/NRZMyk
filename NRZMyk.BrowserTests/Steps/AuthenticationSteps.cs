@@ -29,6 +29,10 @@ public class AuthenticationSteps
     public Task GivenTheTestUserHasNeverSignedIn(string role) =>
         TestDatabase.RemoveAccountAsync(_settings, role);
 
+    [Given(@"the role of the test user {string} has not been taken over from B2C yet")]
+    public Task GivenTheRoleOfTheTestUserHasNotBeenTakenOverYet(string role) =>
+        TestDatabase.ClearRoleAsync(_settings, role);
+
     [When(@"I open the page {string} without signing in")]
     public async Task WhenIOpenThePageWithoutSigningIn(string path)
     {

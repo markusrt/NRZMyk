@@ -48,7 +48,7 @@ else
                             <td>@item.DisplayName</td>
                             <td>@item.Email</td>
                             <td>@item.Postalcode @item.City</td>
-                            <td>@item.Role</td>
+                            <td>@item.EffectiveRole()</td>
                             <td>
                                 <InputSelectNumber class="form-select form-select-sm" @bind-Value="item.OrganizationId">
                                     <option>- Keine Organisation zugeordnet -</option>

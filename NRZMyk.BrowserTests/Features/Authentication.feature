@@ -52,3 +52,9 @@ Feature: Authentication
     And I am signed in as "User" in a new browser window
     Then the menu shows "Sentinel Daten"
     And I do not see the text "Eingeschränkter Gastzugang!"
+
+  @superuser
+  Scenario: The role of an existing account is taken over from B2C on the next sign-in
+    Given the role of the test user "SuperUser" has not been taken over from B2C yet
+    When I sign in as "SuperUser"
+    Then the menu shows "Kryo Asservierung"

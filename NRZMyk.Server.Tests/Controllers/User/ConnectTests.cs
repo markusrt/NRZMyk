@@ -97,6 +97,71 @@ namespace NRZMyk.Server.Tests.Controllers.User
         }
 
         [Test]
+        public async Task WhenNewUserConnects_TakesOverRoleFromB2c()
+        {
+            var user = UserWithB2cRole("12");
+            var sut = CreateSut(user, out var repository, out var mapper, out _);
+            var mappedAccount = new RemoteAccount {DisplayName = "Jane Doe"};
+            mapper.Map<RemoteAccount>(user).Returns(mappedAccount);
+            repository.AddAsync(mappedAccount).Returns(mappedAccount);
+
+            await sut.HandleAsync().ConfigureAwait(true);
+
+            await repository.Received(1).AddAsync(Arg.Is<RemoteAccount>(a => a.Role == (Role.SuperUser | Role.Admin)))
+                .ConfigureAwait(true);
+        }
+
+        [Test]
+        public async Task WhenExistingUserWithoutStoredRoleConnects_TakesOverRoleFromB2c()
+        {
+            var user = UserWithB2cRole("8");
+            var sut = CreateSut(user, out var repository, out var mapper, out _);
+            var existingAccount = new RemoteAccount {Id = 123, DisplayName = "Jane Doe", Role = null};
+            mapper.Map<RemoteAccount>(user).Returns(new RemoteAccount());
+            repository.FirstOrDefaultAsync(Arg.Any<RemoteAccountByObjectIdSpecification>()).Returns(existingAccount);
+
+            var action = await sut.HandleAsync().ConfigureAwait(true);
+
+            await repository.Received(1).UpdateAsync(Arg.Is<RemoteAccount>(a => a.Role == Role.Admin)).ConfigureAwait(true);
+            action.Value.Account.Role.Should().Be(Role.Admin);
+        }
+
+        [Test]
+        public async Task WhenExistingUserWithStoredRoleConnects_KeepsRoleFromDatabase()
+        {
+            var user = UserWithB2cRole("8");
+            var sut = CreateSut(user, out var repository, out var mapper, out _);
+            var existingAccount = new RemoteAccount {Id = 123, DisplayName = "Jane Doe", Role = Role.None};
+            mapper.Map<RemoteAccount>(user).Returns(new RemoteAccount());
+            repository.FirstOrDefaultAsync(Arg.Any<RemoteAccountByObjectIdSpecification>()).Returns(existingAccount);
+
+            var action = await sut.HandleAsync().ConfigureAwait(true);
+
+            await repository.Received(1).UpdateAsync(Arg.Is<RemoteAccount>(a => a.Role == Role.None)).ConfigureAwait(true);
+            action.Value.Account.Role.Should().Be(Role.None);
+        }
+
+        [TestCase(null, Role.None)]
+        [TestCase("invalid", Role.None)]
+        [TestCase("1", Role.None)]
+        [TestCase("6", Role.User | Role.SuperUser)]
+        public async Task WhenNewUserConnects_StoresOnlyUserSuperUserAndAdminFlagsFromB2c(string b2cRole, Role expectedRole)
+        {
+            var user = UserWithB2cRole(b2cRole);
+            var sut = CreateSut(user, out var repository, out var mapper, out _);
+            var mappedAccount = new RemoteAccount {DisplayName = "Jane Doe"};
+            mapper.Map<RemoteAccount>(user).Returns(mappedAccount);
+            repository.AddAsync(mappedAccount).Returns(mappedAccount);
+
+            await sut.HandleAsync().ConfigureAwait(true);
+
+            await repository.Received(1).AddAsync(Arg.Is<RemoteAccount>(a => a.Role == expectedRole)).ConfigureAwait(true);
+        }
+
+        private static ClaimsPrincipal UserWithB2cRole(string role) =>
+            new(new ClaimsIdentity(role == null ? [] : [new Claim("extension_Role", role)]));
+
+        [Test]
         public async Task WhenAutoMapperThrowsOnConnect_FallsBackToClaimsConverter()
         {
             var objectId = Guid.NewGuid();

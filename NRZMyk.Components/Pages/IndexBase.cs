@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
-using Microsoft.Graph;
 using NRZMyk.Components.Helpers;
 using NRZMyk.Services.Services;
 using Organization = NRZMyk.Services.Data.Entities.Organization;

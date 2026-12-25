@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NRZMyk.Services.Data;
 using NRZMyk.Services.Data.Entities;
+using NRZMyk.Services.Models;
 
 namespace NRZMyk.BrowserTests.Support;
 
@@ -40,10 +41,11 @@ public static class TestDatabase
         context.Organizations.AddRange(main, user, other);
 
         // Accounts exist before the first sign-in, so the app never treats a test user as new
-        AddAccount(context, settings, "Guest", organization: null);
-        AddAccount(context, settings, "User", user);
-        AddAccount(context, settings, "SuperUser", main);
-        AddAccount(context, settings, "Admin", main);
+        // Roles come from the database; User follows from the organization
+        AddAccount(context, settings, "Guest", organization: null, Role.None);
+        AddAccount(context, settings, "User", user, Role.None);
+        AddAccount(context, settings, "SuperUser", main, Role.SuperUser);
+        AddAccount(context, settings, "Admin", main, Role.Admin);
 
         await context.SaveChangesAsync();
 
@@ -69,6 +71,15 @@ public static class TestDatabase
         await context.RemoteAccounts.Where(a => a.ObjectId == objectId).ExecuteDeleteAsync();
     }
 
+    /// <summary>Clears the stored role of a test user, as for an account whose B2C role was not taken over yet.</summary>
+    public static async Task ClearRoleAsync(TestSettings settings, string role)
+    {
+        await using var context = CreateContext(settings);
+        var objectId = settings.User(role).ObjectId;
+        await context.RemoteAccounts.Where(a => a.ObjectId == objectId)
+            .ExecuteUpdateAsync(a => a.SetProperty(account => account.Role, (Role?)null));
+    }
+
     private static ApplicationDbContext CreateContext(TestSettings settings) =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(settings.ConnectionString).Options);
 
@@ -92,7 +103,7 @@ public static class TestDatabase
         AntimicrobialSensitivityTests = new List<AntimicrobialSensitivityTest>()
     };
 
-    private static void AddAccount(ApplicationDbContext context, TestSettings settings, string role, Organization? organization)
+    private static void AddAccount(ApplicationDbContext context, TestSettings settings, string role, Organization? organization, Role storedRole)
     {
         if (!settings.Users.TryGetValue(role, out var testUser) || testUser.ObjectId == Guid.Empty)
         {
@@ -105,7 +116,8 @@ public static class TestDatabase
             DisplayName = $"Test {role}",
             Email = testUser.Email,
             City = "Teststadt",
-            Organization = organization
+            Organization = organization,
+            Role = storedRole
         });
     }
 }

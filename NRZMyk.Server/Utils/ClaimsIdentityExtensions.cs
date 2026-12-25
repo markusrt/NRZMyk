@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +13,8 @@ namespace NRZMyk.Server.Utils
 {
     public static class ClaimsIdentityExtensions
     {
-        public static async Task AddOrganizationClaim(this ClaimsIdentity identity, TokenValidatedContext context)
+        /// <summary>Adds the organization and the role claims of the signed-in user's account from the database.</summary>
+        public static async Task AddClaimsFromAccount(this ClaimsIdentity identity, TokenValidatedContext context)
         {
             var objectId = identity.Claims.ObjectId();
             var accountRepository = context.HttpContext.RequestServices.GetRequiredService<IAsyncRepository<RemoteAccount>>();
@@ -21,8 +22,8 @@ namespace NRZMyk.Server.Utils
             if (account?.OrganizationId != null)
             {
                 identity.AddClaim(new Claim(ClaimTypes.Organization, account.OrganizationId.ToString()));
-                identity.AddClaim(new Claim(System.Security.Claims.ClaimTypes.Role, nameof(Role.User)));
             }
+            identity.AddRoleClaims(account?.EffectiveRole() ?? Role.Guest);
         }
     }
 }
