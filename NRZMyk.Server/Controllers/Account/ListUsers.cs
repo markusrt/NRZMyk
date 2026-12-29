@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 using NRZMyk.Services.Data.Entities;
 using NRZMyk.Services.Interfaces;
 using NRZMyk.Services.Models;
-using NRZMyk.Services.Services;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace NRZMyk.Server.Controllers.Account
@@ -17,12 +16,10 @@ namespace NRZMyk.Server.Controllers.Account
     public class ListUsers : EndpointBaseAsync.WithoutRequest.WithActionResult<List<RemoteAccount>>
     {
         private readonly IAsyncRepository<RemoteAccount> _accountRepository;
-        private readonly IUserService _userService;
 
-        public ListUsers(IAsyncRepository<RemoteAccount> accountRepository, IUserService userService)
+        public ListUsers(IAsyncRepository<RemoteAccount> accountRepository)
         {
             _accountRepository = accountRepository;
-            _userService = userService;
         }
 
         [HttpGet]
@@ -34,7 +31,6 @@ namespace NRZMyk.Server.Controllers.Account
         public override async Task<ActionResult<List<RemoteAccount>>> HandleAsync(CancellationToken cancellationToken = new())
         {
             var items = await _accountRepository.ListAllAsync().ConfigureAwait(false);
-            await _userService.GetRolesViaGraphApi(items);
             return Ok(items);
         }
     }

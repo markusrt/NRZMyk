@@ -94,8 +94,6 @@ dotnet user-secrets set "Application:SendGridDynamicTemplateId" "Sendgrid dynami
 dotnet user-secrets set "Application:SendGridRemindOrganizationOnDispatchMonthTemplateId" "Sendgrid dynamic template id"
 dotnet user-secrets set "Application:AdministratorEmail" "Address of admin to receive registration requests"
 dotnet user-secrets set "SendGrid:ApiKey" "Sendgrid API key"
-dotnet user-secrets set "AzureAdB2C:ClientSecret" "Client secret for GraphAPI access"
-dotnet user-secrets set "AzureAdB2C:B2cExtensionAppClientId" "B2C extensions app client id"
 dotnet user-secrets set "AutoMapper:LicenseKey" "AutoMapper License Key"
 ```
 
@@ -108,13 +106,31 @@ See also `appsettings.json` in server project.
 
 ### Role support
 
-Roles are currently supported by adding a custom attribute to the ADB2C users.
+Roles are stored in the database, column `Role` of the table `RemoteAccounts`, as the flag value of the `Role`
+enum in `NRZMyk.Services/Models/Role.cs`: `4` SuperUser, `8` Admin, `12` both. The role User is not stored:
+every account assigned to an organization has it. Accounts without an organization and without a stored role
+are guests. Users cannot change their own role; it is changed in the database only.
 
-- Attribute name: `Role`
-- Type: `int`
-- Value: Flag enum integer representation for `Role` enum in server project
+An account exists after its first sign-in. To make someone an administrator, for example the first one after
+setting up a new database, let them sign in once and then run:
 
-Flag based authentication on client-side is still WIP.
+```sql
+UPDATE RemoteAccounts SET Role = 8 WHERE Email = '<email>';
+```
+
+The new role applies to the next request; the client shows it after the next sign-in or page reload.
+
+**Takeover from Azure AD B2C.** Until #241, roles came from the B2C custom attribute `Role`. A stored role of
+`NULL` means it has not been taken over yet: on the next sign-in, the app stores the value of the
+`extension_Role` claim once, and afterwards only the database counts. Accounts that did not sign in since
+then are listed by:
+
+```sql
+SELECT DisplayName, Email FROM RemoteAccounts WHERE Role IS NULL;
+```
+
+Set their role with the `UPDATE` above (`0` for no role) if needed. The takeover goes away with the switch to
+Microsoft Entra External ID (#244).
 
 ### Base tools to install
 
@@ -224,26 +240,27 @@ role reuse the session.
 
 **One-time setup in Azure** (B2C tenant `nrcmycosis`, switch to it with "Switch directory" in the portal)
 
-1. User flow `B2C_1_SigninAndSignup_2`: check that **Role** is ticked under _Application claims_ and that
-   MFA is off. The data type of `Role` is `int`.
+1. User flow `B2C_1_SigninAndSignup_2`: check that MFA is off and that **Role** is ticked under
+   _Application claims_ (data type `int`). The claim is only needed for the scenario that takes over a role
+   from B2C.
 2. Four test users (local accounts with email sign-in, not real people). The portal's "Create new user"
    creates internal users that cannot sign in through B2C; create them in
    [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer?tenant=nrcmycosis.onmicrosoft.com)
-   instead, signed in as a B2C admin. `<ID>` is `AzureAdB2C:B2cExtensionAppClientId` from the server's user
-   secrets without dashes. `extension_<ID>_Role` is only set for SuperUser (`4`) and Admin (`8`); Guest and
-   User get no role, the User role comes from the organization in the test data.
+   instead, signed in as a B2C admin. The roles of the test users come from the test data in the database.
+   Only the SuperUser needs `extension_<ID>_Role` set to `4`, for the takeover scenario; `<ID>` is the
+   application (client) ID of the app registration `b2c-extensions-app` without dashes.
 
    ```http
    POST https://graph.microsoft.com/v1.0/users
    {
-     "displayName": "Test Admin",
+     "displayName": "Test SuperUser",
      "accountEnabled": true,
      "identities": [
        { "signInType": "emailAddress", "issuer": "nrcmycosis.onmicrosoft.com", "issuerAssignedId": "<email of the test user>" }
      ],
      "passwordProfile": { "password": "<password>", "forceChangePasswordNextSignIn": false },
      "passwordPolicies": "DisablePasswordExpiration",
-     "extension_<ID>_Role": 8
+     "extension_<ID>_Role": 4
    }
    ```
 
@@ -256,16 +273,11 @@ role reuse the session.
      plus the URIs used when starting the app from the IDE, e.g. `https://localhost:5001/authentication/login-callback`
    - API permissions: `openid`, `offline_access` and `API.Access` of the API registration (App ID URI ending
      in `/nrzmyk-client`), then _Grant admin consent_
-4. Microsoft Graph for the role column of the admin page: on the server registration ("NRZMyk Server 5.0"),
-   create a client secret for local use under _Certificates & secrets_ and check that the application
-   permission `User.Read.All` is granted. Without a valid secret, the admin page silently shows "Guest" for
-   everyone.
 
 **One-time setup on the machine** (PowerShell, from the repository root)
 
 ```powershell
-# Azure values of the app container: user secrets of the server project (see "Server App")
-dotnet user-secrets set "AzureAdB2C:ClientSecret" (Read-Host "Graph client secret") --project NRZMyk.Server
+# The Azure values of the app container are the user secrets of the server project (see "Server App")
 
 # Test users of the browser tests
 foreach ($role in 'Guest', 'User', 'SuperUser', 'Admin') {

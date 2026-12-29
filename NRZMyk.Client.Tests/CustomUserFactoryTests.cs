@@ -104,7 +104,7 @@ public class CustomUserFactoryTests
     }
     
     [Test]
-    public async Task WhenGetConnectReturnsAccount_UsersRoleIsSet()
+    public async Task WhenGetConnectReturnsAccount_UsersRolesComeFromAccount()
     {
         var remoteAccount = new RemoteUserAccount
         {
@@ -115,12 +115,14 @@ public class CustomUserFactoryTests
         var sut = CreateSut(out var tokenProvider, out var mockHttp, out _);
         tokenProvider.TokenProvider.RequestAccessToken().Returns(accessToken);
         mockHttp.When(HttpMethod.Get, "http://localhost/api/user/connect")
-            .Respond("application/json", "{\"Account\": {\"DisplayName\": \"Jane Doe\"}, \"IsGuest\": false}");
+            .Respond("application/json", "{\"Account\": {\"DisplayName\": \"Jane Doe\", \"OrganizationId\": 3, \"Role\": 8}, \"IsGuest\": false}");
         
         var claims = await sut.CreateUserAsync(remoteAccount, options).ConfigureAwait(true);
 
         claims.IsInRole(Role.Guest.ToString()).Should().BeFalse();
         claims.IsInRole(Role.User.ToString()).Should().BeTrue();
+        claims.IsInRole(Role.SuperUser.ToString()).Should().BeFalse();
+        claims.IsInRole(Role.Admin.ToString()).Should().BeTrue();
     }
 
     private static CustomUserFactory CreateSut(out IAccessTokenProviderAccessor accessTokenProviderAccessor, out MockHttpMessageHandler mockHttp, out ILogger<CustomUserFactory> logger)

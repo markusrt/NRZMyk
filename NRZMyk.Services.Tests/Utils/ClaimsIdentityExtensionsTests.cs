@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using FluentAssertions;
+using NRZMyk.Services.Data.Entities;
+using NRZMyk.Services.Models;
 using NRZMyk.Services.Utils;
 using NUnit.Framework;
 
@@ -9,73 +10,22 @@ namespace NRZMyk.Services.Tests.Utils
 {
     public class ClaimsIdentityExtensionsTests
     {
-        [Test]
-        public void WhenExtensionFlagClaimIsPresent_RolesAreAdded()
+        [TestCase(null, null, new[] { "Guest" })]
+        [TestCase(Role.None, null, new[] { "Guest" })]
+        [TestCase(Role.None, 1, new[] { "User" })]
+        [TestCase(Role.Guest, 1, new[] { "User" })]
+        [TestCase(Role.SuperUser, null, new[] { "SuperUser" })]
+        [TestCase(Role.Admin, 1, new[] { "User", "Admin" })]
+        [TestCase(Role.SuperUser | Role.Admin, 1, new[] { "User", "SuperUser", "Admin" })]
+        public void AddRoleClaims_AddsStoredRolesAndUserForAssignedOrganization(Role? storedRole, int? organizationId, string[] expectedRoles)
         {
-            var claims = new Dictionary<string, string>
-            {
-                {"extension_Role", "14"}
-            };
-            var identity = new ClaimsIdentity(claims.Select(c => new Claim(c.Key, c.Value)));
-
-            identity.AddRolesFromExtensionClaim();
-
-            identity.HasClaim(ClaimTypes.Role, "SuperUser").Should().BeTrue();
-            identity.HasClaim(ClaimTypes.Role, "User").Should().BeTrue();
-            identity.HasClaim(ClaimTypes.Role, "Admin").Should().BeTrue();
-        }
-
-        [Test]
-        public void WhenExtensionFlagClaimIsPresent_RolesAreAdded1()
-        {
-            var claims = new Dictionary<string, string>
-            {
-                {"extension_Role", "6"}
-            };
-            var identity = new ClaimsIdentity(claims.Select(c => new Claim(c.Key, c.Value)));
-
-            identity.AddRolesFromExtensionClaim();
-
-            identity.HasClaim(ClaimTypes.Role, "SuperUser").Should().BeTrue();
-            identity.HasClaim(ClaimTypes.Role, "User").Should().BeTrue();
-        }
-
-        [Test]
-        public void WhenExtensionSingleClaimIsPresent_RoleIsAdded()
-        {
-            var claims = new Dictionary<string, string>
-            {
-                {"extension_Role", "4"}
-            };
-            var identity = new ClaimsIdentity(claims.Select(c => new Claim(c.Key, c.Value)));
-
-            identity.AddRolesFromExtensionClaim();
-
-            identity.HasClaim(ClaimTypes.Role, "SuperUser").Should().BeTrue();
-        }
-
-        [Test]
-        public void WhenExtensionSingleClaimIsInvalid_GuestRoleIsAdded()
-        {
-            var claims = new Dictionary<string, string>
-            {
-                {"extension_Role", "invalid"}
-            };
-            var identity = new ClaimsIdentity(claims.Select(c => new Claim(c.Key, c.Value)));
-
-            identity.AddRolesFromExtensionClaim();
-
-            identity.HasClaim(ClaimTypes.Role, "Guest").Should().BeTrue();
-        }
-        
-        [Test]
-        public void WhenExtensionSingleClaimIsMissing_GuestRoleIsAdded()
-        {
+            var account = new RemoteAccount { Role = storedRole, OrganizationId = organizationId };
             var identity = new ClaimsIdentity();
 
-            identity.AddRolesFromExtensionClaim();
+            identity.AddRoleClaims(account.EffectiveRole());
 
-            identity.HasClaim(ClaimTypes.Role, "Guest").Should().BeTrue();
+            identity.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value)
+                .Should().BeEquivalentTo(expectedRoles);
         }
     }
 }

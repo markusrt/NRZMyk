@@ -1,7 +1,7 @@
 @admin
 Feature: Administration
   An administrator sees all users with their roles and assigns them to a laboratory.
-  The roles come from the identity provider (Microsoft Graph), the assignment from the database.
+  Roles and the assignment come from the database; assigned users also have the role User.
 
   Background:
     Given I am signed in as "Admin"
@@ -9,11 +9,11 @@ Feature: Administration
 
   Scenario: User list with roles
     Then the user list shows the following roles:
-      | Test user | Role      |
-      | Guest     | Guest     |
-      | User      | Guest     |
-      | SuperUser | SuperUser |
-      | Admin     | Admin     |
+      | Test user | Role            |
+      | Guest     | Guest           |
+      | User      | User            |
+      | SuperUser | User, SuperUser |
+      | Admin     | User, Admin     |
 
   Scenario: Assign a guest to a laboratory
     When I assign the organization "Testlabor Süd" to the test user "Guest"

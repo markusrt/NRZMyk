@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 using Microsoft.AspNetCore.Components.WebAssembly.Authentication.Internal;
 using NRZMyk.Services.Models;
 using NRZMyk.Services.Utils;
-using ClaimTypes = System.Security.Claims.ClaimTypes;
 
 namespace NRZMyk.Client
 {
@@ -38,8 +37,8 @@ namespace NRZMyk.Client
 
             _logger.LogInformation("Connecting logged in user");
             
-            userIdentity.AddRolesFromExtensionClaim();
-            
+            // Without a connected account, the user only gets the guest role
+            var role = Role.Guest;
             try
             {
                 var client = _clientFactory.CreateClient("NRZMyk.ServerAPI");
@@ -51,13 +50,8 @@ namespace NRZMyk.Client
 
                     if (connectedAccount != null)
                     {
-                        _logger.LogInformation("Connect success, {DisplayName}, IsGuest={IsGuest}", connectedAccount.Account.DisplayName, connectedAccount.IsGuest);
-                        if (!connectedAccount.IsGuest && !userIdentity.HasClaim(ClaimTypes.Role, nameof(Role.User)))
-                        {
-                            userIdentity.AddClaim(new Claim(ClaimTypes.Role, nameof(Role.User)));
-                            userIdentity.RemoveClaim(userIdentity.Claims.FirstOrDefault(c =>
-                                c.Type == ClaimTypes.Role && c.Value == nameof(Role.Guest)));
-                        }
+                        role = connectedAccount.Account.EffectiveRole();
+                        _logger.LogInformation("Connect success, {DisplayName}, Role={Role}", connectedAccount.Account.DisplayName, role);
                     }
                     else
                     {
@@ -73,6 +67,8 @@ namespace NRZMyk.Client
             {
                 _logger.LogError(exception, "Connect API request failed: {ErrorMessage}", exception.Message);
             }
+
+            userIdentity.AddRoleClaims(role);
 
             return initialUser;
         }
